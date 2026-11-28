@@ -1,4 +1,4 @@
-const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const BASE = import.meta.env.PROD ? "" : "http://localhost:8000";
 
 export const USER_API_END_POINT = `${BASE}/api/v1/user`;
 export const JOB_API_END_POINT = `${BASE}/api/v1/job`;
