@@ -11,6 +11,12 @@ import applicationRoute from "./routes/application.route.js";
 dotenv.config({});
 
 const app = express();
+app.set("trust proxy", 1);   // add this line
+
+const corsOptions = {
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true
+}
 
 // middleware
 app.use(express.json());
