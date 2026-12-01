@@ -13,9 +13,16 @@ import applicationRoute from "./routes/application.route.js";
 dotenv.config({});
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const distPath = path.join(__dirname, "../frontend/dist");
+const isProduction = process.env.NODE_ENV === "production";
 
 const app = express();
 app.set("trust proxy", 1);
+
+// serve the built frontend first, so JS/CSS/images never pass through CORS
+if (isProduction) {
+    app.use(express.static(distPath));
+}
 
 // middleware
 app.use(express.json());
@@ -24,7 +31,7 @@ app.use(cookieParser());
 
 // CORS: allow local dev plus any origin(s) set in FRONTEND_URL
 // (comma-separated, no trailing slashes). On a single Render service the
-// frontend is same-origin, so this only matters for local dev or a split deploy.
+// frontend is same-origin, so FRONTEND_URL is not needed.
 const allowedOrigins = [
     "http://localhost:5173",
     ...(process.env.FRONTEND_URL
@@ -35,11 +42,8 @@ const allowedOrigins = [
 app.use(
     cors({
         origin: (origin, callback) => {
-            // allow same-origin / non-browser requests (no Origin header)
-            if (!origin || allowedOrigins.includes(origin)) {
-                return callback(null, true);
-            }
-            return callback(new Error(`CORS blocked for origin: ${origin}`));
+            // never throw: a non-allowed origin simply gets no CORS headers
+            callback(null, !origin || allowedOrigins.includes(origin));
         },
         credentials: true,
     })
@@ -56,12 +60,8 @@ app.use("/api/v1/company", companyRoute);
 app.use("/api/v1/job", jobRoute);
 app.use("/api/v1/application", applicationRoute);
 
-// serve the built frontend in production
-if (process.env.NODE_ENV === "production") {
-    const distPath = path.join(__dirname, "../frontend/dist");
-    app.use(express.static(distPath));
-
-    // send index.html for any non-API route (React Router)
+// send index.html for any other route (React Router)
+if (isProduction) {
     app.get("*", (req, res, next) => {
         if (req.path.startsWith("/api/")) return next();
         res.sendFile(path.join(distPath, "index.html"));
@@ -70,7 +70,7 @@ if (process.env.NODE_ENV === "production") {
 
 // error handler
 app.use((err, req, res, next) => {
-    console.error(err.message);
+    console.error(err);
     res.status(err.status || 500).json({
         message: err.message || "Internal server error",
         success: false,
